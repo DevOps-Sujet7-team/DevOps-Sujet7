@@ -4,6 +4,7 @@
 #   crane : lecture des digests (make pins, make deploy)
 #   syft  : SBOM CycloneDX ; copié sur s7-forge par make registry pour la CI (ADR-003)
 #   trivy : scan de vulnérabilités bloquant ; copié sur s7-forge par make registry pour la CI (ADR-003)
+#   cosign: signature et attestations (clé statique, sans Rekor) ; copié sur s7-forge par make registry (ADR-003)
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
 need curl sha256sum tar
@@ -29,4 +30,9 @@ fetch_verified "https://github.com/aquasecurity/trivy/releases/download/$TRIVY_V
   "$S7_CACHE/trivy-$TRIVY_V.tar.gz" "$(ver checksums.trivy)"
 tar -xzf "$S7_CACHE/trivy-$TRIVY_V.tar.gz" -C "$S7_BIN" trivy
 chmod 0755 "$S7_BIN/trivy"
-ok "outils de l'hôte dans $S7_BIN : k3s $K3S_V (kubectl), crane $CRANE_V, syft $SYFT_V, trivy $TRIVY_V"
+
+COSIGN_V="$(ver cosign)"
+fetch_verified "https://github.com/sigstore/cosign/releases/download/$COSIGN_V/cosign-linux-amd64" \
+  "$S7_CACHE/cosign-$COSIGN_V" "$(ver checksums.cosign)"
+install -m 0755 "$S7_CACHE/cosign-$COSIGN_V" "$S7_BIN/cosign"
+ok "outils de l'hôte dans $S7_BIN : k3s $K3S_V (kubectl), crane $CRANE_V, syft $SYFT_V, trivy $TRIVY_V, cosign $COSIGN_V"

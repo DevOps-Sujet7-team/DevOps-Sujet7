@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# make registry : sur s7-forge, registre Zot en TLS (CA du projet), BuildKit et crane (ADR-002), syft et trivy (ADR-003).
+# make registry : sur s7-forge, registre Zot en TLS (CA du projet), BuildKit et crane (ADR-002), syft, trivy et cosign (ADR-003).
 # - binaires des releases officielles, vérifiés par SHA-256 (versions.yaml), installés par l'hôte via SSH
 # - Zot : utilisateur système zot, port 443, lecture anonyme, push réservé au compte « ci » (htpasswd bcrypt)
 # - BuildKit : buildkitd (root, socket réservé au groupe buildkit) ; le runner est membre de ce groupe, pas de docker
@@ -15,7 +15,7 @@ fetch_verified "https://github.com/project-zot/zot/releases/download/$ZOT_V/zot-
   "$S7_CACHE/zot-$ZOT_V-minimal" "$(ver checksums.zot)"
 fetch_verified "https://github.com/moby/buildkit/releases/download/$BK_V/buildkit-$BK_V.linux-amd64.tar.gz" \
   "$S7_CACHE/buildkit-$BK_V.tar.gz" "$(ver checksums.buildkit)"
-bash "$S7_ROOT/infra/tools.sh" >/dev/null   # crane, syft et trivy vérifiés dans $S7_BIN
+bash "$S7_ROOT/infra/tools.sh" >/dev/null   # crane, syft, trivy et cosign vérifiés dans $S7_BIN
 bash "$S7_ROOT/infra/ca.sh" >/dev/null
 step_end
 
@@ -34,6 +34,7 @@ vscp s7-forge "$S7_CACHE/buildkit-$BK_V.tar.gz" "$T/buildkit.tar.gz"
 vscp s7-forge "$S7_BIN/crane" "$T/crane"
 vscp s7-forge "$S7_BIN/syft" "$T/syft"
 vscp s7-forge "$S7_BIN/trivy" "$T/trivy"
+vscp s7-forge "$S7_BIN/cosign" "$T/cosign"
 vscp s7-forge "$S7_ROOT/infra/forge/zot-config.json" "$T/zot-config.json"
 vscp s7-forge "$S7_ROOT/infra/forge/zot.service" "$T/zot.service"
 vscp s7-forge "$S7_ROOT/infra/forge/buildkitd.service" "$T/buildkitd.service"
@@ -73,6 +74,7 @@ inst "$T/buildkitd.service" /etc/systemd/system/buildkitd.service 0644 restart_b
 inst "$T/crane" /usr/local/bin/crane 0755
 inst "$T/syft" /usr/local/bin/syft 0755   # outil appelé par la CI, aucun service à redémarrer
 inst "$T/trivy" /usr/local/bin/trivy 0755 # idem ; base de vulnérabilités en cache chez l'utilisateur runner
+inst "$T/cosign" /usr/local/bin/cosign 0755 # idem ; la clé privée n'est jamais sur le disque (secret de la CI)
 # --- Services --------------------------------------------------------------------------------------------------
 systemctl daemon-reload
 systemctl enable zot buildkitd >/dev/null 2>&1
@@ -100,4 +102,7 @@ ok "syft : $syft_forge"
 trivy_forge="v$(vssh s7-forge "trivy --version -f json | jq -r .Version")"
 [[ "$trivy_forge" == "$(ver trivy)" ]] || die "trivy $trivy_forge sur s7-forge au lieu de $(ver trivy)"
 ok "trivy : $trivy_forge"
+cosign_forge="$(vssh s7-forge "cosign version --json 2>/dev/null | jq -r .gitVersion")"
+[[ "$cosign_forge" == "$(ver cosign)" ]] || die "cosign $cosign_forge sur s7-forge au lieu de $(ver cosign)"
+ok "cosign : $cosign_forge"
 step_end

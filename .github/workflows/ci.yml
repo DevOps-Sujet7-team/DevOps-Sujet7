@@ -1,6 +1,6 @@
 # CI principale (J2) : à chaque push sur main, tests puis image construite par BuildKit sur le runner s7-forge,
 # taguée avec le SHA du commit (jamais :latest) et poussée dans le registre privé.
-# J3, entre le build et le push : SBOM CycloneDX (Syft) et scan bloquant (Trivy), faits ; reste la signature (Cosign).
+# J3 : SBOM CycloneDX (Syft) et scan bloquant (Trivy) avant le push ; après le push, signature et attestations Cosign.
 name: ci
 
 on:
@@ -11,6 +11,7 @@ on:
       - "app/**"
       - ".github/workflows/ci.yml"
       - "infra/forge/check-tools.sh"
+      - "security/cosign/**"
       - "versions.yaml"
   workflow_dispatch:
 
@@ -141,6 +142,44 @@ jobs:
             echo "- digest : \`$IMAGE@$digest\`"
             echo "- type de manifeste : \`$(crane manifest "$IMAGE@$digest" | jq -r .mediaType)\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Signature et attestations Cosign (clé statique, sans Rekor, ADR-003)
+        env:
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          export DOCKER_CONFIG="$RUNNER_TEMP/docker"
+          ref="$IMAGE@$DIGEST"                        # toujours le digest, jamais le tag
+          cfg=security/cosign/signing-config.json     # ni Rekor ni TSA : fonctionne hors ligne
+          pub=security/cosign/cosign.pub
+          printf '%s' "$REGISTRY_PASSWORD" | crane auth login registry.s7.internal -u ci --password-stdin
+          # La clé passe du secret à la mémoire (env://) : jamais écrite sur le disque de la forge
+          debut=$(date +%s%N)
+          cosign sign --yes --key env://COSIGN_PRIVATE_KEY --signing-config "$cfg" "$ref"
+          cosign attest --yes --key env://COSIGN_PRIVATE_KEY --signing-config "$cfg" \
+            --type cyclonedx --predicate build/sbom.cdx.json "$ref"
+          cosign attest --yes --key env://COSIGN_PRIVATE_KEY --signing-config "$cfg" \
+            --type vuln --predicate build/vuln.cosign.json "$ref"
+          ms_sign=$(( ($(date +%s%N) - debut) / 1000000 ))
+          # Vérification immédiate avec la clé publique versionnée : ce que fera Kyverno à l'admission
+          debut=$(date +%s%N)
+          cosign verify --key "$pub" --insecure-ignore-tlog=true "$ref" >/dev/null
+          cosign verify-attestation --key "$pub" --insecure-ignore-tlog=true --type cyclonedx "$ref" >/dev/null
+          cosign verify-attestation --key "$pub" --insecure-ignore-tlog=true --type vuln "$ref" >/dev/null
+          ms_verif=$(( ($(date +%s%N) - debut) / 1000000 ))
+          {
+            echo "### Signature Cosign $(cosign version --json 2>/dev/null | jq -r .gitVersion)"
+            echo
+            echo "- signature + 2 attestations (cyclonedx, vuln) : ${ms_sign} ms"
+            echo "- vérification avec \`$pub\` : ${ms_verif} ms"
+            echo
+            echo '```'
+            cosign tree "$ref" 2>&1 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          crane auth logout registry.s7.internal
 
       - name: Nettoyage
         if: always()
