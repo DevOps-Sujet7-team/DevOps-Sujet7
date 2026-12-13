@@ -157,10 +157,28 @@ Règles de conception :
   `global.caCertificates.volume`, le chart 3.9.2 montait un répertoire à la place du fichier et les contrôleurs ne
   démarraient pas.
 - **Spike S4** joué dans le namespace `s4-test` (PR #4) : résultats dans le Contexte.
-- **Pas encore fait** : politique finale sur `demo` (origine en `ValidatingPolicy` séparée, signature puis
-  attestations en `ImageValidatingPolicy`), d'abord en Audit puis en Deny ; rejeu du cas `docker.io` avec le
-  paquet de CA ; preuve avec l'image signée par la CI (digest `sha256:f362e564…`, 12/12) ; `make policies` absent
-  de `make socle`.
+- **Politiques finales sur `demo`** (13/12, dans `security/kyverno/politiques/`) :
+  - `origine.yaml` (`ValidatingPolicy`) : toute image de pod, conteneurs d'initialisation compris, doit venir de
+    `registry.s7.internal/s7/` ; aucun accès au registre ;
+  - `signature.yaml` (`ImageValidatingPolicy`) : limitée aux images de `registry.s7.internal/s7/*`, signature
+    vérifiée avec `security/cosign/cosign.pub`, `mutateDigest`, `verifyDigest`, `required`, `failurePolicy: Fail` ;
+  - appliquées par `security/kyverno/politiques.sh` (appelé par `make policies`), qui injecte la clé depuis
+    `cosign.pub` (une rotation ne touche que ce fichier) ; Deny par défaut, `--audit` pour la mise en place ou la
+    procédure de secours (R7) ;
+  - Kyverno génère aussi les règles des contrôleurs (Deployment, ReplicaSet, Job, CronJob) : une image refusée l'est
+    dès le `kubectl apply` du Deployment.
+- **Essais du 13/12, en Audit** (`security/kyverno/tests-demo.sh`, en `--dry-run=server`) : l'image signée par la CI,
+  référencée par tag, est admise et réécrite `…:114394f…@sha256:f362e564…` ; l'image `docker.io` n'entraîne plus
+  aucune connexion à Docker Hub (250 ms, pas d'erreur x509), grâce à la séparation de la règle d'origine. Rapports de
+  politique : les 2 pods de `demo-app` (image signée, redéployée le 13/12) passent les deux politiques ; l'ancien
+  ReplicaSet de J2 (image non signée) échoue à la signature.
+- **En Deny depuis le 13/12** : `tests-demo.sh` donne le résultat attendu pour les 6 cas
+  ([rapport](../jalons/preuves/j3/tests-demo-20261213.txt)) : image signée admise et réécrite par digest ; image non
+  signée, image signée par une autre clé et conteneur d'initialisation non signé refusés par `demo-signature-images` ;
+  image `docker.io` refusée par `demo-origine-images`, avec son nom dans le message, pour un pod comme pour un
+  Deployment. Durée d'un `kubectl apply` en `--dry-run=server` : 230 à 600 ms. `make verify` reste sans échec.
+- **Pas encore fait** : `make policies` absent de `make socle` ; attestations (SBOM, scan) non exigées à
+  l'admission (signature seule).
 
 ## Conséquences
 
@@ -175,7 +193,9 @@ Règles de conception :
     contre un administrateur du cluster qui passerait la politique en Audit ou la supprimerait (supprimer les
     webhooks ne suffit pas tant que Kyverno tourne : S4) ;
   - les conteneurs d'initialisation sont couverts (vérifié dans S4 : refus avec le message de la politique) ; les
-    conteneurs éphémères (`kubectl debug`) n'ont pas été testés.
+    conteneurs éphémères (`kubectl debug`) ne sont **pas couverts** : ils passent par la sous-ressource
+    `pods/ephemeralcontainers`, que les contrôleurs de Kyverno n'ont pas le droit de lire, et une politique qui la
+    cible ne devient jamais prête (essai du 13/12). Couverture possible en J4, avec des droits RBAC en plus.
 - **Ce qu'il faudra surveiller** : la compatibilité entre les signatures produites par Cosign 3 (spike S3) et la
   vérification de Kyverno 1.19 ; la latence d'admission ; les journaux du contrôleur d'admission.
 
