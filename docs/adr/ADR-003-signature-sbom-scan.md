@@ -1,7 +1,8 @@
 # ADR-003 : Outils de sécurisation de la supply chain (SBOM, scan, signature)
 
-- **Date** : 2026-11-05
-- **Statut** : proposée <!-- passer à « validée » après relecture et approbation de la PR par l'étudiant A -->
+- **Date** : 2026-11-05 (mise à jour le 2026-12-13 : mise en œuvre dans la CI, J3)
+- **Statut** : validée le 2026-12-12 (option mise en œuvre dans la CI par les PR #5, #7 et #8, confirmée sur
+  `s7-forge`)
 - **Auteur** : Étudiant B — **Relecteur** : Étudiant A
 - **Spikes liés** : [S3](../spikes/S3.md) (signature Cosign 3 et vérification par Kyverno) ; [S5](../spikes/S5.md)
   (scan Trivy : base, durée, application vulnérable)
@@ -13,7 +14,7 @@ Chaque image doit pouvoir prouver sa composition (SBOM), son niveau de vulnérab
 l'admission (ADR-004). En mars 2026, le binaire Trivy v0.69.4 et la plupart des tags de `trivy-action` ont été
 compromis : la chaîne d'outils est elle-même une surface d'attaque.
 
-Faits mesurés (spike S3, environnement de test, 05/11/2026 ; à rejouer sur `s7-forge` en J2) :
+Faits mesurés (spike S3, environnement de test, 05/11/2026 ; confirmés sur `s7-forge` en J3, voir plus bas) :
 
 - **Cosign 3.1.4, clé statique** :
   - par défaut, `cosign sign --key` télécharge la configuration Sigstore (TUF) puis envoie la signature au journal
@@ -37,6 +38,20 @@ Faits mesurés (spike S3, environnement de test, 05/11/2026 ; à rejouer sur `s7
 - **Trivy 0.76.1** télécharge sa base depuis `mirror.gcr.io` (repli `ghcr.io`). Les deux sont joignables depuis
   `laptopdlamort` (inventaire) mais pas depuis l'environnement de test : la taille de la base et la durée d'un scan
   sont mesurées dans S5.
+
+Faits mesurés sur `s7-forge` (J3) :
+
+- **Syft 1.55.0** (test manuel du 06/12, [preuve](../jalons/preuves/j3/syft-test-20261206.txt)) : SBOM CycloneDX 1.7
+  de l'archive OCI en 4,6 s ; 117 paquets (87 Debian, 16 Python) et 2 696 fichiers ; le digest décrit par le SBOM
+  est celui de l'archive, ce que la CI contrôle désormais au push.
+- **Trivy 0.76.1** ([CI du 12/12](https://github.com/DevOps-Sujet7-team/DevOps-Sujet7/actions/runs/49008526327)) : image Debian 13.8, aucune vulnérabilité HIGH ou CRITICAL corrigeable
+  dans les paquets Debian ni dans les paquets Python. Il a fallu pour cela (PR #6) mettre à jour l'image de base
+  (correctif zlib), appliquer les correctifs Debian au build et retirer pip de l'image finale (ses bibliothèques
+  embarquées étaient signalées).
+- **Cosign 3.1.4** (même exécution) : signature et attestations `cyclonedx` et `vuln` du digest
+  `sha256:f362e564…`, puis `cosign verify` et `cosign verify-attestation` réussis avec `security/cosign/cosign.pub`
+  et `--insecure-ignore-tlog=true`. La clé est lue depuis l'environnement (`env://COSIGN_PRIVATE_KEY`), jamais
+  écrite sur le disque de la forge.
 
 ## Critères
 
@@ -87,18 +102,20 @@ Faits mesurés (spike S3, environnement de test, 05/11/2026 ; à rejouer sur `s7
 | --- | --- | --- |
 | Génération du SBOM | Syft ; `trivy sbom` ; attestation BuildKit | **Syft 1.55.0**, sur l'archive OCI construite, avant le push (outil spécialisé, distinct de l'analyseur) |
 | Format du SBOM | CycloneDX ; SPDX | **CycloneDX JSON** (sortie mesurée : 1.7), attaché par `cosign attest --type cyclonedx` |
-| Scan | Trivy sur l'image ; Trivy sur le SBOM | **Trivy 0.76.1 sur l'image** (plus fiable que le SBOM seul) ; résultat attaché par `cosign attest --type vuln` (format `cosign-vuln` de Trivy) |
+| Scan | Trivy sur l'image ; Trivy sur le SBOM | **Trivy 0.76.1 sur l'image** (plus fiable que le SBOM seul) ; résultat attaché par `cosign attest --type vuln` (format `cosign-vuln` de Trivy). Deux passages sur la même base : rapport complet (JSON, converti par `trivy convert`, qui n'accepte pas `--ignore-unfixed`), puis scan avec le seuil ; `--config ""` : aucun fichier de configuration du dépôt n'est lu |
 | Seuil de blocage Trivy | HIGH,CRITICAL ; CRITICAL seul ; `--ignore-unfixed` | **`--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1`** : on bloque ce qu'on peut corriger |
-| Faux positifs | `.trivyignore` avec justification et date d'expiration | **`.trivyignore.yaml`** : identifiant, `statement` (justification), `expired_at` ; ajout seulement par PR relue |
+| Faux positifs | `.trivyignore` avec justification et date d'expiration | **`.trivyignore.yaml`** : identifiant, `statement` (justification), `expired_at` ; ajout seulement par PR relue ; aucun fichier au 13/12 (aucune exception nécessaire) |
 | Base de vulnérabilités | téléchargée à chaque job ; cache | **cache sur `s7-forge`**, mis à jour une fois par jour ; version de la base notée dans le résultat du scan |
 | Signature | clé statique ; sans clé | **clé statique** ECDSA P-256 chiffrée (`cosign generate-key-pair`), sans Rekor : `--signing-config security/cosign/signing-config.json` |
-| Stockage de la clé privée | secrets du dépôt ; coffre | **environment GitHub `signing`** (`COSIGN_PRIVATE_KEY`, `COSIGN_PASSWORD`), limité à `main` et aux tags ; une copie chiffrée hors ligne chez chaque étudiant |
+| Stockage de la clé privée | secrets du dépôt ; coffre | **environment GitHub `signing`** (`COSIGN_PRIVATE_KEY`, `COSIGN_PASSWORD`), limité à `main` et aux tags ; une copie chiffrée hors ligne chez chaque étudiant ; clé passée à Cosign par `env://`, jamais écrite sur le disque |
 | Objet signé | digest ; tag | **toujours le digest** renvoyé par le push, jamais un tag |
 | Ordre des étapes | — | build → SBOM → scan bloquant → push → signature → attestations : rien n'est signé sans avoir passé le scan |
-| Installation des outils | version exacte + SHA-256 ; actions tierces | **binaires des releases officielles, version et somme SHA-256 de `versions.yaml`**, aucune `trivy-action` ou `cosign-installer` ; 7 jours de délai avant d'adopter une version |
+| Installation des outils | version exacte + SHA-256 ; actions tierces | **binaires des releases officielles, version et somme SHA-256 de `versions.yaml`**, vérifiés sur l'hôte puis installés sur `s7-forge` par `make registry` ; la CI contrôle leurs versions (`infra/forge/check-tools.sh`) ; aucune `trivy-action` ou `cosign-installer` ; 7 jours de délai avant d'adopter une version |
 
 Versions retenues au 05/11/2026 (délai de 7 jours appliqué) : Cosign v3.1.4 (20/10), Trivy v0.76.1 (21/10 ; la v0.76.2
 publiée le 05/11 sera réévaluée le 12/11), Syft v1.55.0 (19/10 ; la v1.56.0 du 02/11 sera réévaluée le 09/11).
+Au 13/12/2026, `versions.yaml` garde ces trois versions ; les réévaluations prévues (Syft 1.56.0, Trivy 0.76.2) ne
+sont notées nulle part : les faire, ou noter dans `versions.yaml` pourquoi on reste.
 
 ## Décision
 

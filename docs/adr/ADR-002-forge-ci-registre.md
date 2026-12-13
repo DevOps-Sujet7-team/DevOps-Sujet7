@@ -1,7 +1,8 @@
 # ADR-002 : Forge, CI et registre de conteneurs
 
-- **Date** : 2026-11-05 (mise à jour le 2026-11-18 : construction par BuildKit autonome au lieu de Docker, J2)
-- **Statut** : proposée <!-- passer à « validée » après relecture et approbation de la PR par l'étudiant A -->
+- **Date** : 2026-11-05 (mises à jour le 2026-11-18 : construction par BuildKit autonome au lieu de Docker, J2 ;
+  le 2026-12-13 : état de la mise en œuvre)
+- **Statut** : validée le 2026-11-20 (mise en œuvre au J2 ; PR #2 relue et approuvée par l'étudiant A)
 - **Auteur** : Étudiant B — **Relecteur** : Étudiant A
 - **Spikes liés** : [S2](../spikes/S2.md) (registre en TLS avec la CA privée) ; [S3](../spikes/S3.md) (stockage des
   signatures Cosign 3 dans le registre)
@@ -19,7 +20,9 @@ Faits mesurés :
   répondent 200, `ghcr.io`, `registry-1.docker.io`, `quay.io`, `registry.k8s.io` et `mirror.gcr.io` répondent 401
   (normal sans authentification), aucun proxy. Un runner peut donc joindre GitHub et tirer les images de base.
 - **Dépôt public** : `git ls-remote https://github.com/Polk4a/DevOps-Sujet7.git` fonctionne sans authentification
-  (05/11/2026). Une pull request venue d'un fork peut donc déclencher un workflow.
+  (05/11/2026). Une pull request venue d'un fork peut donc déclencher un workflow. Le dépôt a depuis été transféré à
+  l'organisation `DevOps-Sujet7-team` (`DevOps-Sujet7-team/DevOps-Sujet7`, toujours public) ; l'ancienne adresse
+  redirige.
 - **Spike S2** (environnement de test, 05/11/2026) : Zot v2.1.22 et Distribution v3.1.2 servent tous deux en TLS
   avec un certificat de notre CA privée (SAN `registry.s7.internal`). Sans la CA, la connexion échoue. Différences
   mesurées :
@@ -44,7 +47,7 @@ Faits mesurés :
 | Signatures et attestations stockées en OCI 1.1 | 2 | format par défaut de Cosign 3, lu par Kyverno |
 | Reconstruction par script (J5) | 2 | la forge doit être recréée par `make registry` |
 | Niveau de provenance SLSA atteignable | 1 | extension J4, pas le cœur du projet |
-| Ressources (RAM, disque) | 1 | une seule machine de 15 Gi (inventaire) |
+| Ressources (RAM, disque) | 1 | une seule machine (15 Gi sur `laptopdlamort`, 31 Gi sur `debian222`, inventaire) |
 
 ## Options considérées
 
@@ -130,6 +133,19 @@ Règles de conception :
 6. **Versions** figées dans `versions.yaml`, avec un **délai de 7 jours** avant d'adopter une nouvelle version (une
    version compromise est en général retirée en quelques jours). Exception : le runner, que GitHub oblige à mettre à
    jour sous 30 jours.
+
+## Mise en œuvre (état au 2026-12-13)
+
+- **J2** (`make registry`, `make runner` ; rapport `make verify` du 18/11, sections 4 et 5) : Zot joignable en TLS
+  depuis les nœuds avec la CA du projet et refusé sans elle ; push anonyme refusé ; image poussée de type
+  `application/vnd.oci.image.manifest.v1+json` ; runner `s7-forge` en ligne ; Zot en service systemd sous
+  l'utilisateur `zot`, port 443 par `CAP_NET_BIND_SERVICE`.
+- **J3** ([CI du 12/12](https://github.com/DevOps-Sujet7-team/DevOps-Sujet7/actions/runs/49008526327)) : la même forge construit, produit le SBOM, scanne, pousse, signe et attache deux
+  attestations ; Zot les stocke en *referrers* OCI 1.1 (`cosign tree` dans le résumé du job). `REGISTRY_PASSWORD`
+  et la clé de signature sont dans l'environment `signing`, limité par une règle de branche.
+- **À faire** :
+  - le runner v2.339.0 est sorti le 10/12/2026 : la v2.338.2 doit être remplacée avant le 09/01/2027 (règle 6, R6) ;
+  - option `--ephemeral` du runner (J4).
 
 ## Conséquences
 
