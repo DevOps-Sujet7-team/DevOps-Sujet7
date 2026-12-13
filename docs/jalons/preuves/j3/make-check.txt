@@ -1,0 +1,48 @@
+--- regles de J2 (et de J1)
+--- regles de J1
+ok         structure du depot
+ok         aucun marqueur restant
+ok         26 risques documentes
+ok         versions.yaml sans version flottante
+ok         aucune cle privee detectee
+ok         gitleaks : rien detecte
+--- regles de J2
+ok         fichiers du socle presents
+ok         checklist J2 remplie
+ok         image de base epinglee par digest (docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7)
+ok         infra/k3s/install.sh conforme a sa somme
+ok         dependances Python installees par hash
+ok         actions GitHub epinglees par SHA complet
+ok         aucun workflow de PR sur s7-forge
+ok         aucun tag :latest
+ok         shellcheck : aucun avertissement
+ok         dernier rapport de verification sans echec (docs/jalons/preuves/j2/verify-20261118-2047.txt)
+--- regles de J3
+ok         fichiers de J3 presents
+ok         cle publique Cosign ECDSA P-256 (security/cosign/cosign.pub)
+ok         configuration de signature sans service (security/cosign/signing-config.json)
+ok         ordre de la CI : SBOM (l. 65) et scan bloquant (l. 111) avant le push (l. 131), signature apres (l. 160)
+ok         scan Trivy bloquant : HIGH,CRITICAL corrigeables (ADR-003)
+ok         signature et attestations avec --signing-config (sans Rekor, R19)
+ok         cle privee passee par env:// (jamais ecrite sur le disque)
+ok         aucune signature par tag
+ok         job de signature dans l'environment signing
+ok         signature verifiee dans le job avec security/cosign/cosign.pub
+ok         aucune action tierce pour Syft, Trivy ou Cosign
+ok         versions de syft, trivy et cosign figees et controlees sur la forge
+ok         workflow de PR sans secret, sans push ni signature
+ok         politique(s) finale(s) : security/kyverno/politiques/origine.yaml security/kyverno/politiques/signature.yaml
+ok         perimetre : namespace demo
+ok         regle d'origine : registry.s7.internal/s7/
+ok         conteneurs d'initialisation couverts
+ok         politique d'images en Deny
+ok         cle injectee depuis security/cosign/cosign.pub au moment de l'application
+ok         shellcheck : security/kyverno/*.sh sans avertissement
+ATTENTION  make socle n'appelle pas make policies : Kyverno et la politique sont a rejouer a part (R22)
+ok         checklist J3 sans marqueur
+ATTENTION  3 point(s) non coche(s) dans docs/jalons/j3.md (make check et tag se cochent apres coup) :
+             - Revue croisée : PR approuvées par l'autre étudiant
+             - `make check` (règles J1 + J2 + J3, [scripts/check-j3.sh](../../scripts/check-j3.sh)) réussi
+             - Tag annoté `j3` poussé et vérifié
+
+J3 : controle automatique OK (il ne remplace ni la demonstration sur le cluster ni la relecture croisee)
