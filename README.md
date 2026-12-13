@@ -73,4 +73,4 @@ Une valeur propre a une machine (plage d'adresses, disque des VM) va dans `infra
 - Toutes les versions sont figees dans `versions.yaml`. Actions GitHub epinglees par SHA complet.
 - Scripts, manifestes, politiques et workflows : pull request relue par l'autre etudiant.
 - Un jalon est valide par un tag annote (`git tag -a jN`) et une checklist `docs/jalons/jN.md` avec preuves.
-- `make check` controle le jalon J2 (`make check-j1` pour J1) ; le controle automatique de J3 reste a ecrire.
+- `make check` controle le jalon J3 (`make check-j2` et `make check-j1` pour les precedents).

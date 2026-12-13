@@ -1,7 +1,7 @@
 # Makefile - Sujet 7 (securite de la chaine CI/CD)
 # Toutes les cibles appellent des scripts relancables (infra/). Ordre de reconstruction : make socle.
 # Secrets et etat hors du depot : ~/.local/share/s7 (cle SSH, CA, mot de passe du registre, kubeconfig).
-.PHONY: help check check-j1 prereqs pins ca infra cluster registry runner ci deploy verify socle destroy up down \
+.PHONY: help check check-j1 check-j2 prereqs pins ca infra cluster registry runner ci deploy verify socle destroy up down \
         kubeconfig deps policies attack bench demo
 
 ARGS ?=
@@ -10,7 +10,10 @@ SHA ?=
 help: ## Liste les cibles
 	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/'
 
-check: ## Controle du jalon en cours (J2)
+check: ## Controle du jalon en cours (J3, avec les regles de J1 et J2)
+	@bash scripts/check-j3.sh
+
+check-j2: ## Controle du jalon J2
 	@bash scripts/check-j2.sh
 
 check-j1: ## Controle du jalon J1
