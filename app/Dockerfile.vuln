@@ -1,0 +1,31 @@
+# Variante VULNÉRABLE de l'application témoin, pour le spike S5 uniquement (docs/spikes/S5.md).
+# Jamais construite par la CI (ci.yml n'utilise que app/Dockerfile) ; jamais poussée dans le registre.
+# Copie des étapes deps et runtime de app/Dockerfile, plus une dépendance ancienne épinglée par hash :
+# urllib3 1.26.4 (paquet Python pur, non importé par l'application), dont Trivy doit signaler une vulnérabilité
+# HIGH ou CRITICAL corrigée dans une version ultérieure. La CVE retenue est celle relevée par Trivy (S5).
+# Construction (s7-forge) : buildctl build --frontend dockerfile.v0 --local context=app --local dockerfile=app \
+#   --opt filename=Dockerfile.vuln --opt target=runtime --output type=oci,dest=vuln.tar
+ARG PYTHON_IMAGE=docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+
+FROM ${PYTHON_IMAGE} AS deps
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
+RUN python -m venv --without-pip /opt/venv
+COPY requirements.txt /tmp/requirements.txt
+RUN pip --python /opt/venv/bin/python install --require-hashes --no-deps -r /tmp/requirements.txt
+# Dépendance vulnérable volontaire (hash de la roue publiée sur PyPI)
+RUN printf '%s\n' 'urllib3==1.26.4 --hash=sha256:2f4da4594db7e1e110a944bb1b551fdf4e6c136ad42e4234131391e21eb5b0df' > /tmp/vuln.txt \
+ && pip --python /opt/venv/bin/python install --require-hashes --no-deps -r /tmp/vuln.txt
+
+FROM ${PYTHON_IMAGE} AS runtime
+ENV PATH=/opt/venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* \
+ && python -m pip uninstall -y -q pip \
+ && groupadd --gid 10001 app && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin app
+COPY --from=deps /opt/venv /opt/venv
+COPY main.py /app/main.py
+WORKDIR /app
+USER 10001:10001
+EXPOSE 8080
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8080", "--no-server-header"]
