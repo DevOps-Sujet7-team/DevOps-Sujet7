@@ -1,0 +1,33 @@
+# Politique finale de J3 (ADR-004, règle 1) : origine des images des pods du namespace demo.
+# Séparée de la vérification de signature (conclusion du spike S4) : elle ne contacte aucun registre. Une image
+# d'un autre registre est donc refusée avec ce message, sans tentative de connexion ni erreur x509.
+# Couvre conteneurs et conteneurs d'initialisation. Les conteneurs éphémères (kubectl debug) passent par la
+# sous-ressource pods/ephemeralcontainers, que les contrôleurs de Kyverno n'ont pas le droit de lire : la politique
+# ne devient alors jamais prête (essai du 13/12). Non couverts : limite notée dans l'ADR-004 (R16).
+# Appliquée par security/kyverno/politiques.sh (make policies) ; --audit la passe en Audit (procédure de secours, R7).
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: demo-origine-images
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail                  # échec fermé (ADR-004, règle 5)
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ['']
+        apiVersions: ['v1']
+        operations: ['CREATE', 'UPDATE']
+        resources: ['pods']
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: demo
+  variables:
+    - name: images
+      expression: >-
+        object.spec.containers.map(c, c.image)
+        + (has(object.spec.initContainers) ? object.spec.initContainers.map(c, c.image) : [])
+  validations:
+    - expression: "variables.images.all(i, i.startsWith('registry.s7.internal/s7/'))"
+      messageExpression: >-
+        'image refusee : seules les images de registry.s7.internal/s7/ sont autorisees ('
+        + variables.images.filter(i, !i.startsWith('registry.s7.internal/s7/')).join(', ') + ')'

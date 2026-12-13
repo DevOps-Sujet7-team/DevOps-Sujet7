@@ -1,0 +1,46 @@
+# Politique finale de J3 (ADR-004, règles 1 et 2) : signature Cosign des images du registre du projet, namespace demo.
+# - Limitée aux images de registry.s7.internal/s7/ (matchImageReferences) : l'origine est contrôlée par
+#   origine.yaml, sans accès réseau. Ici, Kyverno ne contacte donc que notre registre.
+# - Clé : security/cosign/cosign.pub, injectée à la place de __COSIGN_PUB__ par security/kyverno/politiques.sh
+#   (source unique : une rotation de clé ne touche que cosign.pub, ADR-003).
+# - Signature par clé statique sans Rekor (ADR-003) : insecureIgnoreTlog et insecureIgnoreSCT.
+# - Le tag est remplacé par le digest vérifié (mutateDigest) : le pod exécute exactement l'image vérifiée.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: demo-signature-images
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail                  # registre ou Kyverno injoignable : refus (ADR-004, règle 5)
+  webhookConfiguration:
+    timeoutSeconds: 15                 # la vérification interroge le registre (ADR-004, règle 7)
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ['']
+        apiVersions: ['v1']
+        operations: ['CREATE', 'UPDATE']
+        resources: ['pods']
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: demo
+  matchImageReferences:
+    - glob: 'registry.s7.internal/s7/*'
+  validationConfigurations:
+    mutateDigest: true
+    verifyDigest: true
+    required: true
+  attestors:
+    - name: cosign
+      cosign:
+        key:
+          data: |
+            __COSIGN_PUB__
+        ctlog:
+          insecureIgnoreTlog: true
+          insecureIgnoreSCT: true
+  validations:
+    - expression: >-
+        (images.containers + (has(images.initContainers) ? images.initContainers : []))
+          .filter(image, image.startsWith('registry.s7.internal/s7/'))
+          .map(image, verifyImageSignatures(image, [attestors.cosign])).all(e, e > 0)
+      message: "image refusee : signature Cosign absente ou invalide pour security/cosign/cosign.pub"
