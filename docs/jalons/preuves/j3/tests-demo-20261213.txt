@@ -1,0 +1,21 @@
+# Tests des politiques de demo - 2026-12-13 13:40 CET
+# Politiques :
+#   NOM                     MODE     ECHEC   PRETE
+#   demo-origine-images     [Deny]   Fail    true
+#   demo-signature-images   [Deny]   Fail    true
+# Image déployée : registry.s7.internal/s7/demo-app@sha256:f362e564440faf748c7ef47fa52c244d59473e95712d412d7be887f2345ae193 (commit 114394f0ffe31c50c2a59ad9e4738f255e4d82f4)
+
+ok     [signe-par-tag] admis (259 ms)
+       registry.s7.internal/s7/demo-app:114394f0ffe31c50c2a59ad9e4738f255e4d82f4@sha256:f362e564440faf748c7ef47fa52c244d59473e95712d412d7be887f2345ae193
+ok     [non-signe] refuse (256 ms)
+       error when creating "STDIN": admission webhook "ivpol.validate.kyverno.svc-fail-finegrained-demo-signature-images" denied the request: Policy demo-signature-images failed: image refusee : signature Cosign absente ou invalide pour security/cosign/cosign.pub
+ok     [autre-registre] refuse (247 ms)
+       error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy demo-origine-images failed: image refusee : seules les images de registry.s7.internal/s7/ sont autorisees (docker.io/library/nginx:1.27)
+ok     [autre-cle] refuse (250 ms)
+       error when creating "STDIN": admission webhook "ivpol.validate.kyverno.svc-fail-finegrained-demo-signature-images" denied the request: Policy demo-signature-images failed: image refusee : signature Cosign absente ou invalide pour security/cosign/cosign.pub
+ok     [init-non-signe] refuse (602 ms)
+       error when creating "STDIN": admission webhook "ivpol.validate.kyverno.svc-fail-finegrained-demo-signature-images" denied the request: Policy demo-signature-images failed: image refusee : signature Cosign absente ou invalide pour security/cosign/cosign.pub
+ok     [deployment-autre-registre] refuse (232 ms)
+       error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy demo-origine-images failed: image refusee : seules les images de registry.s7.internal/s7/ sont autorisees (docker.io/library/nginx:1.27)
+
+# Résultat : 0 échec(s)

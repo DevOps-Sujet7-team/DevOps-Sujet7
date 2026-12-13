@@ -72,8 +72,9 @@ echecs=0
 cas() {   # cas <nom> <attendu : admis|refuse> <message attendu ou motif d'image> <manifeste>
   local nom="$1" attendu="$2" motif="$3" sortie rc debut ms resultat
   debut=$(date +%s%N)
+  rc=0   # lib.sh active set -e : un refus (code non nul) ne doit pas arrêter le script
   sortie="$(kctl apply --dry-run=server -o jsonpath='{.spec.containers[*].image}{.spec.template.spec.containers[*].image}' \
-            -f - <<<"$4" 2>&1)"; rc=$?
+            -f - <<<"$4" 2>&1)" || rc=$?
   ms=$(( ($(date +%s%N) - debut) / 1000000 ))
   [[ $rc -eq 0 ]] && resultat=admis || resultat=refuse
   if [[ "$resultat" == "$attendu" && "$sortie" == *"$motif"* ]]; then dire "ok     [$nom] $resultat ($ms ms)"

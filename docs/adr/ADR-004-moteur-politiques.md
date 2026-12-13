@@ -172,8 +172,13 @@ Règles de conception :
   aucune connexion à Docker Hub (250 ms, pas d'erreur x509), grâce à la séparation de la règle d'origine. Rapports de
   politique : les 2 pods de `demo-app` (image signée, redéployée le 13/12) passent les deux politiques ; l'ancien
   ReplicaSet de J2 (image non signée) échoue à la signature.
-- **Pas encore fait** : passage en Deny et rapport des refus (`tests-demo.sh`) dans `docs/jalons/preuves/j3/` ;
-  `make policies` absent de `make socle` ; attestations (SBOM, scan) non exigées à l'admission (signature seule).
+- **En Deny depuis le 13/12** : `tests-demo.sh` donne le résultat attendu pour les 6 cas
+  ([rapport](../jalons/preuves/j3/tests-demo-20261213.txt)) : image signée admise et réécrite par digest ; image non
+  signée, image signée par une autre clé et conteneur d'initialisation non signé refusés par `demo-signature-images` ;
+  image `docker.io` refusée par `demo-origine-images`, avec son nom dans le message, pour un pod comme pour un
+  Deployment. Durée d'un `kubectl apply` en `--dry-run=server` : 230 à 600 ms. `make verify` reste sans échec.
+- **Pas encore fait** : `make policies` absent de `make socle` ; attestations (SBOM, scan) non exigées à
+  l'admission (signature seule).
 
 ## Conséquences
 
