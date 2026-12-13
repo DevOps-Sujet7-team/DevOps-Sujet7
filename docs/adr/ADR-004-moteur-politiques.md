@@ -1,7 +1,8 @@
 # ADR-004 : Moteur de politiques d'admission
 
-- **Date** : 2026-11-05
-- **Statut** : proposée <!-- passer à « validée » après relecture et approbation de la PR par l'étudiant B -->
+- **Date** : 2026-11-05 (mises à jour le 2026-12-03 : résultats de S4 ; le 2026-12-13 : état de la mise en œuvre)
+- **Statut** : proposée ; option confirmée sur le cluster par S4 (2026-11-28). Reste l'approbation de l'étudiant B :
+  les PR #3 et #4 ont été fusionnées sans relecture.
 - **Auteur** : Étudiant A — **Relecteur** : Étudiant B
 - **Spikes liés** : [S4](../spikes/S4.md) (comparaison des deux API Kyverno) ; dépend de S3 (signature Cosign 3, étudiant B)
 
@@ -25,6 +26,9 @@ Faits établis au 05/11/2026 :
 - Dernière version au 05/11/2026 : **Kyverno v1.19.2**, chart Helm **3.9.2** (21/10/2026). Kyverno 1.19 prend en
   charge Kubernetes 1.33 à 1.35, et seule la dernière version mineure reçoit les correctifs communautaires
   ([endoflife.date](https://endoflife.date/kyverno)).
+- **Kyverno v1.20.0** est sorti le 2026-11-12 (relevé le 18/11). La décision (rester en 1.19.2, ou passer en 1.20
+  par un nouvel ADR) était prévue en J3 et n'est pas encore prise ; d'ici là, la règle 10 maintient la v1.19.2,
+  qui ne reçoit plus de correctifs communautaires (R15).
 
 Faits mesurés :
 
@@ -117,6 +121,8 @@ Règles de conception :
      images de notre registre laisserait passer sans vérification une image tirée d'un autre registre ;
    - *signature* : `verifyImageSignatures` doit réussir avec `security/cosign/cosign.pub`.
    En J4 s'ajoute l'attestation de provenance SLSA (`verifyAttestationSignatures`).
+   Conclusion de S4 : la règle d'origine passera dans une `ValidatingPolicy` séparée, sans accès au registre, pour
+   que le refus d'une image d'un autre registre porte le bon message (à vérifier avant J3).
 2. **Digest** : `mutateDigest: true` (le tag est remplacé par le digest vérifié), `verifyDigest: true`,
    `required: true`. On vérifie ce qui sera exécuté, pas un tag modifiable.
 3. **Périmètre** : la politique s'applique au namespace `demo` (`namespaceSelector`). Par défaut, le chart exclut déjà
@@ -141,6 +147,20 @@ Règles de conception :
    prise en charge par la CLI Kyverno.
 10. **Version figée** dans `versions.yaml` ; pas de passage en 1.20 pendant le projet sans nouvel ADR (vérification
     de la compatibilité avec Kubernetes 1.35 et de l'API).
+
+## Mise en œuvre (état au 2026-12-13)
+
+- **Installation** (`make policies`, `security/kyverno/install.sh`, PR #3) : Helm v4.3.2 et chart 3.9.2 téléchargés
+  et vérifiés par SHA-256, installés depuis le `.tgz` (pas de `helm repo add`) ; le script vérifie que le chart
+  correspond à `kyverno_app` et affiche `INSTALLE`, `MIS A JOUR` ou `INCHANGE`. Le paquet de 149 CA (environ
+  220 Ko) passe par une ConfigMap : en `--set-file`, le Secret de version de Helm dépassait 1 Mo ; avec
+  `global.caCertificates.volume`, le chart 3.9.2 montait un répertoire à la place du fichier et les contrôleurs ne
+  démarraient pas.
+- **Spike S4** joué dans le namespace `s4-test` (PR #4) : résultats dans le Contexte.
+- **Pas encore fait** : politique finale sur `demo` (origine en `ValidatingPolicy` séparée, signature puis
+  attestations en `ImageValidatingPolicy`), d'abord en Audit puis en Deny ; rejeu du cas `docker.io` avec le
+  paquet de CA ; preuve avec l'image signée par la CI (digest `sha256:f362e564…`, 12/12) ; `make policies` absent
+  de `make socle`.
 
 ## Conséquences
 
