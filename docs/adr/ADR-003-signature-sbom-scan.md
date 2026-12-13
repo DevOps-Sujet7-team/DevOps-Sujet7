@@ -52,6 +52,12 @@ Faits mesurés sur `s7-forge` (J3) :
   `sha256:f362e564…`, puis `cosign verify` et `cosign verify-attestation` réussis avec `security/cosign/cosign.pub`
   et `--insecure-ignore-tlog=true`. La clé est lue depuis l'environnement (`env://COSIGN_PRIVATE_KEY`), jamais
   écrite sur le disque de la forge.
+- **Spike S5** (13/12, [S5](../spikes/S5.md), [preuve](../jalons/preuves/j3/s5-20261213.txt)) : le seuil laisse
+  passer la variante saine (code 0) et bloque la variante vulnérable (code 1, CVE-2021-33503 et 7 autres HIGH
+  d'urllib3 1.26.4) ; 47 HIGH sans correctif masquées par `--ignore-unfixed`, aucun `.trivyignore.yaml` nécessaire.
+  Base : 155 Mo téléchargés en 10,5 s, 1,9 Go sur disque, une par jour ; scan à chaud en 0,2 s. Deux pièges : une
+  archive OCI en un seul `.tar` fait sortir Trivy en code 1 sans rien analyser (la CI utilise un répertoire) ; le
+  cache de BuildKit réutilise la couche `apt-get upgrade` d'un commit déjà construit (tag `j3`), à reprendre en J4.
 
 ## Critères
 
@@ -133,7 +139,9 @@ joignable depuis le cluster : elle supprimerait la clé à protéger.
   1. générer une nouvelle paire (`cosign generate-key-pair`) sur un poste de confiance ;
   2. mettre à jour `COSIGN_PRIVATE_KEY` et `COSIGN_PASSWORD` dans l'environment `signing` ;
   3. remplacer `security/cosign/cosign.pub` et la clé de la politique Kyverno dans **une même PR**, en gardant les deux
-     clés publiques dans la politique le temps de re-signer ;
+     clés publiques dans la politique le temps de re-signer (depuis le 13/12, `security/kyverno/politiques.sh` injecte
+     `cosign.pub` dans la politique à chaque `make policies` : garder deux clés demande un second attesteur dans
+     `security/kyverno/politiques/signature.yaml`) ;
   4. relancer la CI sur `main` pour re-signer les images en service, puis retirer l'ancienne clé de la politique ;
   5. noter la rotation au journal (date, raison, digests re-signés).
 - **Limites à documenter** : une signature prouve que le détenteur de la clé a signé ce digest, pas que l'image est

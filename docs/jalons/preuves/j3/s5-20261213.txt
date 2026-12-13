@@ -1,0 +1,181 @@
+# Spike S5 - 2026-12-13 14:08 CET - s7-forge (2 vCPU, 3915 Mo)
+# trivy 0.76.1, syft 1.55.0, buildctl v0.34.2
+
+## 1. Base de vulnérabilités, cache vide
+téléchargement : 10460 ms (code 0)
+  2026-12-13T14:08:31+01:00	INFO	[vulndb] Downloading vulnerability DB...
+  2026-12-13T14:08:31+01:00	INFO	[vulndb] Downloading artifact...	repo="mirror.gcr.io/aquasec/trivy-db:2"
+  2026-12-13T14:08:41+01:00	INFO	[vulndb] Artifact successfully downloaded	repo="mirror.gcr.io/aquasec/trivy-db:2"
+taille sur disque : 1.9G (2002141337 octets)
+taille téléchargée (couche de mirror.gcr.io/aquasec/trivy-db:2) : 154796553 octets
+base : version 2, mise à jour 2026-12-13T07:11:10.913478287Z, suivante 2026-12-14T07:11:10.913477893Z
+
+## 2. Build (cible runtime, répertoire OCI comme la CI)
+(saine et vuln : sans cache, donc correctifs Debian du jour ; saine-cache : cache de BuildKit, GIT_SHA par défaut)
+saine-cache (Dockerfile) : build 1031 ms, code 0, image 57M (59609455 octets, couches compressées)
+saine (Dockerfile) : build 13560 ms, code 0, image 57M (59609367 octets, couches compressées)
+vuln (Dockerfile.vuln) : build 18268 ms, code 0, image 58M (59928851 octets, couches compressées)
+
+## 3. Scan bloquant (HIGH,CRITICAL corrigeables), base en cache, 3 essais par variante
+(l'essai 1 remplit aussi le cache d'analyse des couches ; les essais 2 et 3 sont entièrement à chaud)
+saine essai 1 : 1762 ms, code 0 (scan complet)
+saine essai 2 : 194 ms, code 0 (scan complet)
+saine essai 3 : 231 ms, code 0 (scan complet)
+vuln essai 1 : 682 ms, code 1 (scan complet)
+vuln essai 2 : 231 ms, code 1 (scan complet)
+vuln essai 3 : 187 ms, code 1 (scan complet)
+saine-cache essai 1 : 536 ms, code 0 (scan complet)
+--- piège : la même image en archive OCI .tar (un seul fichier)
+code 1 ; unable to open /tmp/s5/saine-oci.tar as a Docker image: file manifest.json not found in tar unable to open /tmp/s5/saine-oci.tar as an OCI Image: stat /tmp/s5/saine-oci.tar/index.json: not a directory 
+--- tableau du scan bloquant, variante vulnérable :
+Report Summary
+┌──────────────────────────────────────────────────────────────────────────────────┬────────────┬─────────────────┐
+│                                      Target                                      │    Type    │ Vulnerabilities │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ /tmp/s5/vuln (debian 13.8)                                                       │   debian   │        0        │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ opt/venv/lib/python3.13/site-packages/annotated_doc-0.0.6.dist-info/METADATA     │ python-pkg │        0        │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ opt/venv/lib/python3.13/site-packages/annotated_types-0.8.0.dist-info/METADATA   │ python-pkg │        0        │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ opt/venv/lib/python3.13/site-packages/anyio-4.16.0.dist-info/METADATA            │ python-pkg │        0        │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ opt/venv/lib/python3.13/site-packages/click-8.5.1.dist-info/METADATA             │ python-pkg │        0        │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ opt/venv/lib/python3.13/site-packages/fastapi-0.162.5.dist-info/METADATA         │ python-pkg │        0        │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ opt/venv/lib/python3.13/site-packages/h11-0.16.0.dist-info/METADATA              │ python-pkg │        0        │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ opt/venv/lib/python3.13/site-packages/idna-3.20.dist-info/METADATA               │ python-pkg │        0        │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ opt/venv/lib/python3.13/site-packages/opentelemetry_api-1.45.2.dist-info/METADA- │ python-pkg │        0        │
+│ TA                                                                               │            │                 │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ opt/venv/lib/python3.13/site-packages/pydantic-2.14.3.dist-info/METADATA         │ python-pkg │        0        │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ opt/venv/lib/python3.13/site-packages/pydantic_core-2.50.4.dist-info/METADATA    │ python-pkg │        0        │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ opt/venv/lib/python3.13/site-packages/starlette-1.10.0.dist-info/METADATA        │ python-pkg │        0        │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┤
+│ opt/venv/lib/python3.13/site-packages/typing_extensions-4.16.0.dist-info/METADA- │ python-pkg │        0        │
+
+## 4. Rapports complets (sans seuil)
+saine : vulnérabilités par sévérité (total / avec correctif)
+  CRITICAL : 0 / 0
+  HIGH : 47 / 0
+  MEDIUM : 59 / 0
+  LOW : 68 / 0
+  UNKNOWN : 16 / 0
+  système : debian 13.8
+vuln : vulnérabilités par sévérité (total / avec correctif)
+  CRITICAL : 0 / 0
+  HIGH : 55 / 8
+  MEDIUM : 62 / 3
+  LOW : 68 / 0
+  UNKNOWN : 16 / 0
+  système : debian 13.8
+saine-cache : vulnérabilités par sévérité (total / avec correctif)
+  CRITICAL : 0 / 0
+  HIGH : 47 / 0
+  MEDIUM : 59 / 0
+  LOW : 68 / 0
+  UNKNOWN : 16 / 0
+  système : debian 13.8
+HIGH/CRITICAL avec correctif, saine (ce qui bloque) :
+HIGH/CRITICAL avec correctif, vuln (ce qui bloque) :
+  CVE-2021-33503 HIGH urllib3 1.26.4 -> 1.26.5 [Python] python-urllib3: ReDoS in the parsing of authority part of UR
+  CVE-2023-43804 HIGH urllib3 1.26.4 -> 2.0.6, 1.26.17 [Python] python-urllib3: Cookie request header isn't stripped during 
+  CVE-2025-66418 HIGH urllib3 1.26.4 -> 2.6.0 [Python] urllib3: urllib3: Unbounded decompression chain leads to res
+  CVE-2025-66471 HIGH urllib3 1.26.4 -> 2.6.0 [Python] urllib3: urllib3 Streaming API improperly handles highly com
+  CVE-2026-21441 HIGH urllib3 1.26.4 -> 2.6.3 [Python] urllib3: urllib3 vulnerable to decompression-bomb safeguard 
+  CVE-2026-44431 HIGH urllib3 1.26.4 -> 2.7.0 [Python] urllib3: urllib3: Information disclosure via cross-origin re
+  CVE-2026-97687 HIGH urllib3 1.26.4 -> 2.8.0 [Python] urllib3: urllib3: Traffic interception via HTTPS proxy TLS c
+  CVE-2026-97689 HIGH urllib3 1.26.4 -> 2.8.0 [Python] urllib3: urllib3: Denial of Service via unbounded memory all
+HIGH/CRITICAL avec correctif, saine-cache (ce qui bloque) :
+HIGH/CRITICAL sans correctif, variante saine (masquées par --ignore-unfixed) :
+  CVE-2025-69720 HIGH libncursesw6 6.5+20250216-2 (affected)
+  CVE-2025-69720 HIGH libtinfo6 6.5+20250216-2 (affected)
+  CVE-2025-69720 HIGH ncurses-base 6.5+20250216-2 (affected)
+  CVE-2025-69720 HIGH ncurses-bin 6.5+20250216-2 (affected)
+  CVE-2026-119373 HIGH libsqlite3-0 3.46.1-7+deb13u2 (affected)
+  CVE-2026-119374 HIGH libsqlite3-0 3.46.1-7+deb13u2 (affected)
+  CVE-2026-119379 HIGH libsqlite3-0 3.46.1-7+deb13u2 (affected)
+  CVE-2026-16742 HIGH libsystemd0 257.13-1~deb13u1 (affected)
+  CVE-2026-16742 HIGH libudev1 257.13-1~deb13u1 (affected)
+  CVE-2026-54369 HIGH libacl1 2.3.2-2+b1 (affected)
+  CVE-2026-76642 HIGH bsdutils 1:2.41.5-0+deb13u1 (affected)
+  CVE-2026-76642 HIGH libblkid1 2.41.5-0+deb13u1 (affected)
+  CVE-2026-76642 HIGH liblastlog2-2 2.41.5-0+deb13u1 (affected)
+  CVE-2026-76642 HIGH libmount1 2.41.5-0+deb13u1 (affected)
+  CVE-2026-76642 HIGH libsmartcols1 2.41.5-0+deb13u1 (affected)
+  CVE-2026-76642 HIGH libuuid1 2.41.5-0+deb13u1 (affected)
+  CVE-2026-76642 HIGH login 1:4.16.0-2+really2.41.5-0+deb13u1 (affected)
+  CVE-2026-76642 HIGH mount 2.41.5-0+deb13u1 (affected)
+  CVE-2026-76642 HIGH util-linux 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78408 HIGH bsdutils 1:2.41.5-0+deb13u1 (affected)
+  CVE-2026-78408 HIGH libblkid1 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78408 HIGH liblastlog2-2 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78408 HIGH libmount1 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78408 HIGH libsmartcols1 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78408 HIGH libuuid1 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78408 HIGH login 1:4.16.0-2+really2.41.5-0+deb13u1 (affected)
+  CVE-2026-78408 HIGH mount 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78408 HIGH util-linux 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78409 HIGH bsdutils 1:2.41.5-0+deb13u1 (affected)
+  CVE-2026-78409 HIGH libblkid1 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78409 HIGH liblastlog2-2 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78409 HIGH libmount1 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78409 HIGH libsmartcols1 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78409 HIGH libuuid1 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78409 HIGH login 1:4.16.0-2+really2.41.5-0+deb13u1 (affected)
+  CVE-2026-78409 HIGH mount 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78409 HIGH util-linux 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78410 HIGH bsdutils 1:2.41.5-0+deb13u1 (affected)
+  CVE-2026-78410 HIGH libblkid1 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78410 HIGH liblastlog2-2 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78410 HIGH libmount1 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78410 HIGH libsmartcols1 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78410 HIGH libuuid1 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78410 HIGH login 1:4.16.0-2+really2.41.5-0+deb13u1 (affected)
+  CVE-2026-78410 HIGH mount 2.41.5-0+deb13u1 (affected)
+  CVE-2026-78410 HIGH util-linux 2.41.5-0+deb13u1 (affected)
+  CVE-2026-9538 HIGH perl-base 5.40.1-6+deb13u1 (fix_deferred)
+
+## 5. Format cosign-vuln (prédicat de l'attestation vuln de la CI)
+{"cles":["invocation","metadata","scanner"],"scanner":"pkg:github/aquasecurity/trivy@0.76.1","version":"0.76.1","base":"","debut":"2026-12-13T14:09:20.307337754+01:00"}
+taille : 1198687 octets
+
+## 6. SBOM CycloneDX (Syft)
+saine : 2783 composants dont 2680 fichiers (4715 ms) ; paquets : deb 87, generic 1, pypi 14
+vuln : 2787 composants dont 2683 fichiers (4618 ms) ; paquets : deb 87, generic 1, pypi 15
+
+## 7. Image déployée dans demo, rescannée avec la base du jour
+image : registry.s7.internal/s7/demo-app@sha256:f362e564440faf748c7ef47fa52c244d59473e95712d412d7be887f2345ae193
+scan complet : 1007 ms (code 0, couches lues dans le registre)
+HIGH/CRITICAL : 47, dont avec correctif : 0
+seuil de la CI appliqué aujourd'hui : code 0
+
+# /tmp/s5 supprimé sur s7-forge
+
+# ---------------------------------------------------------------------------------------------------------------
+# Annexe A : extrait du passage précédent (même script, 14:06), avant que le build sans cache de la variante saine
+# ne remplace la couche apt-get upgrade en cache. La couche venait d'un build antérieur sans GIT_SHA.
+saine-cache (Dockerfile) : build 1130 ms, code 0, image 51M (53272633 octets, couches compressées)
+saine-cache essai 1 : 411 ms, code 1 (scan complet)
+saine-cache : vulnérabilités par sévérité (total / avec correctif)
+  CRITICAL : 0 / 0
+  HIGH : 49 / 2
+  MEDIUM : 69 / 10
+  LOW : 72 / 4
+  UNKNOWN : 16 / 0
+HIGH/CRITICAL avec correctif, saine-cache (ce qui bloque) :
+  CVE-2026-136270 HIGH libc-bin 2.41-12+deb13u5 -> 2.41-12+deb13u6 [/tmp/s5/saine-cache] glibc: Privilege escalation in AT_SECURE programs using OUTP
+  CVE-2026-136270 HIGH libc6 2.41-12+deb13u5 -> 2.41-12+deb13u6 [/tmp/s5/saine-cache] glibc: Privilege escalation in AT_SECURE programs using OUTP
+# Premier passage (14:04) : archives OCI en un seul .tar ; les 6 scans sortent en code 1 sur une erreur
+# d'ouverture (même message que le « piège » de la section 3), sans aucune vulnérabilité analysée.
+
+# Annexe B : durées des étapes de la CI sur s7-forge (API GitHub, startedAt/completedAt, à la seconde)
+# run          date        commit   build  SBOM  Trivy  signature
+# 47678340731  06/12 17:18 24ca5f1  13 s   5 s   -      -
+# 47689325873  06/12 19:06 bf8e473  13 s   4 s   1 s    -
+# 49008526327  12/12 18:12 114394f   1 s   4 s   1 s    14 s   (2e tentative : build entièrement en cache)
