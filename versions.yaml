@@ -12,7 +12,8 @@ k3s: "v1.35.9+k3s1"                # Kubernetes 1.35.9, publiée le 2026-09-30 (
                                    # PAS de 1.36 : Kyverno 1.19 couvre Kubernetes 1.33 à 1.35 (ADR-001).
 kyverno_app: "v1.19.2"             # publiée le 2026-10-21. Ne pas passer en 1.20 sans ADR : retrait de ClusterPolicy (ADR-004)
 kyverno_chart: "3.9.2"             # chart Helm correspondant à v1.19.2 (charts/kyverno/Chart.yaml du tag v1.19.2)
-                                   # NB 2026-11-18 : Kyverno v1.20.0 est sorti ; décision à prendre en J3 (ADR-004)
+                                   # NB 2026-11-18 : Kyverno v1.20.0 est sorti ; décision du 2026-12-13 : rester en
+                                   # 1.19.2 jusqu'à la fin du projet (ADR-004, R15)
 helm: "v4.3.2"                     # client Helm pour installer le chart Kyverno (make policies), publiée le 2026-11-13.
                                    # Helm 4 : la ligne 3 ne reçoit plus de correctifs de sécurité (fin le 2026-11-11)
 

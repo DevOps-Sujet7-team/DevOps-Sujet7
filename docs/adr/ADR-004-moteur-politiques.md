@@ -1,8 +1,10 @@
 # ADR-004 : Moteur de politiques d'admission
 
-- **Date** : 2026-11-05 (mises à jour le 2026-12-03 : résultats de S4 ; le 2026-12-13 : état de la mise en œuvre)
-- **Statut** : proposée ; option confirmée sur le cluster par S4 (2026-11-28). Reste l'approbation de l'étudiant B :
-  les PR #3 et #4 ont été fusionnées sans relecture.
+- **Date** : 2026-11-05 (mises à jour le 2026-12-03 : résultats de S4 ; le 2026-12-13 : état de la mise en œuvre,
+  maintien de Kyverno 1.19.2, validation)
+- **Statut** : validée le 2026-12-13 par l'étudiant B ; option confirmée sur le cluster par S4 (2026-11-28) puis par
+  les politiques finales en Deny (13/12). Les PR #3 et #4 ont été fusionnées sans relecture : relecture a posteriori
+  suivie dans [j3.md](../jalons/j3.md) (R25).
 - **Auteur** : Étudiant A — **Relecteur** : Étudiant B
 - **Spikes liés** : [S4](../spikes/S4.md) (comparaison des deux API Kyverno) ; dépend de S3 (signature Cosign 3, étudiant B)
 
@@ -26,9 +28,12 @@ Faits établis au 05/11/2026 :
 - Dernière version au 05/11/2026 : **Kyverno v1.19.2**, chart Helm **3.9.2** (21/10/2026). Kyverno 1.19 prend en
   charge Kubernetes 1.33 à 1.35, et seule la dernière version mineure reçoit les correctifs communautaires
   ([endoflife.date](https://endoflife.date/kyverno)).
-- **Kyverno v1.20.0** est sorti le 2026-11-12 (relevé le 18/11). La décision (rester en 1.19.2, ou passer en 1.20
-  par un nouvel ADR) était prévue en J3 et n'est pas encore prise ; d'ici là, la règle 10 maintient la v1.19.2,
-  qui ne reçoit plus de correctifs communautaires (R15).
+- **Kyverno v1.20.0** est sorti le 2026-11-12 (relevé le 18/11). **Décision du 13/12 : rester en v1.19.2 jusqu'à la
+  fin du projet** (règle 10). S4 et les tests des politiques finales (`tests-demo.sh`, 6 cas en Deny) ont été mesurés
+  sur la 1.19.2 : changer de version deux jours avant J3 obligerait à tout rejouer. Nos politiques utilisent l'API
+  CEL (`policies.kyverno.io/v1`), pas `ClusterPolicy`, dont le retrait est annoncé pour la 1.20. Prix accepté : la
+  1.19.2 ne reçoit plus de correctifs communautaires (R15). Un passage en 1.20 en J4 passerait par un nouvel ADR et
+  le rejeu de `tests-demo.sh`.
 
 Faits mesurés :
 
@@ -187,8 +192,9 @@ Règles de conception :
 - **Ce que l'on perd** : moins d'exemples disponibles qu'avec `ClusterPolicy` ; une dépendance forte à la
   disponibilité de Kyverno et du registre pour déployer dans `demo`.
 - **Risques résiduels assumés** :
-  - quand la 1.20 sortira, la 1.19 ne recevra plus de correctifs communautaires : nous restons sur une version figée
-    et non corrigée pendant la fin du projet, ce qui est acceptable pour un laboratoire mais pas en production ;
+  - la 1.20 est sortie le 12/11 : la 1.19.2 ne reçoit plus de correctifs communautaires, et nous la gardons figée et
+    non corrigée jusqu'à la fin du projet (décision du 13/12), ce qui est acceptable pour un laboratoire mais pas en
+    production ;
   - le contrôle a lieu à l'admission seulement : il ne protège ni les pods déjà admis, ni les namespaces exclus, ni
     contre un administrateur du cluster qui passerait la politique en Audit ou la supprimerait (supprimer les
     webhooks ne suffit pas tant que Kyverno tourne : S4) ;
